@@ -13,7 +13,7 @@ In Pakistan, families of thalassaemia patients need blood every 2 to 4 weeks, an
 - **The person asking:** a patient's family member in a hospital ward, on any phone that can send an SMS.
 - **The donor:** a volunteer who registers once by SMS (or on the website) and is only contacted when someone nearby needs their exact blood group.
 
-## The constraint (Jugaad 2.0)
+## The design constraint (Jugaad 2.0)
 
 Everything core works over **plain SMS on a basic phone with mobile data switched off**:
 
