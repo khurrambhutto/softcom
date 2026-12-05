@@ -7,6 +7,7 @@ import http from 'node:http';
 
 const TARGET = { host: '127.0.0.1', port: Number(process.env.BACKEND_PORT || 3000) };
 const PORT = Number(process.env.PROXY_PORT || 3001);
+const HOST = process.env.PROXY_HOST || '127.0.0.1';
 
 const ALLOW = [
   ['GET', /^\/$/],
@@ -16,6 +17,9 @@ const ALLOW = [
   ['GET', /^\/api\/requests\/[A-Z0-9]+$/],
   ['POST', /^\/api\/requests\/[A-Z0-9]+\/(close|more)$/],
 ];
+// On a cloud host the phone reaches the backend over the internet (gateway cloud mode), so the
+// webhook must pass too. It is still checked against WEBHOOK_KEY by the backend.
+if (process.env.ALLOW_WEBHOOK === '1') ALLOW.push(['POST', /^\/webhook\/sms$/]);
 
 http.createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
@@ -33,4 +37,4 @@ http.createServer((req, res) => {
     res.end('{"error":"backend offline"}');
   });
   req.pipe(up);
-}).listen(PORT, '127.0.0.1', () => console.log(`public proxy on http://127.0.0.1:${PORT} -> backend :${TARGET.port}`));
+}).listen(PORT, HOST, () => console.log(`public proxy on http://127.0.0.1:${PORT} -> backend :${TARGET.port}`));

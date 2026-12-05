@@ -4,6 +4,13 @@
 
 **Live web app:** https://vena-1xr.pages.dev
 
+**Try it by SMS:** text **0301-5101071** from any phone (mobile data can be off):
+
+- `REG A+ Lahore, DHA` registers you as a donor (send `STOP` to leave)
+- `NEED A+ Lahore, DHA` asks for blood. This alerts real registered donors, so please only use it for a genuine test.
+
+Replies come while our gateway phone is online. Normal SMS charges apply.
+
 Vena finds a blood donor for a patient's family using nothing but ordinary text messages. No app, no internet, no account. A family texts one number, nearby donors with the same blood group get an SMS, and the first donor who replies YES is connected to the family.
 The system is designed to help urgent blood requests reach eligible nearby donors even on basic phones without mobile internet.
 

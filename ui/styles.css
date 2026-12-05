@@ -870,3 +870,19 @@ html[dir='rtl'] .city-picker-option { min-block-size: 60px; padding-block: 8px; 
   .city-picker-list { max-block-size: min(280px, 40dvh); }
   .city-picker-option { min-block-size: 52px; }
 }
+
+/* SMS line on the home page */
+.sms-try {
+  margin: 18px 0; padding: 24px; border-radius: 24px; background: var(--surface);
+  border: 2px solid var(--coral-edge); display: grid; gap: 10px;
+}
+.sms-try h2 { margin: 0; }
+.sms-try p { margin: 0; }
+.sms-number {
+  font-size: 2rem; font-weight: 800; letter-spacing: 0.02em; color: var(--coral-deep);
+  text-decoration: none; justify-self: start;
+}
+.sms-examples { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; }
+.sms-examples li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.sms-examples code { font-size: 1.05rem; font-weight: 700; background: var(--coral-wash); padding: 4px 10px; border-radius: 8px; }
+.sms-note { font-size: 0.9rem; color: var(--ink-2); }

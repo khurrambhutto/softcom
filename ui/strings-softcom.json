@@ -53,7 +53,12 @@
     "mine.local": "Registered on this phone",
     "mine.smsHelp": "Alerts come by SMS. Reply YES or NO. Send STOP to stop all alerts.",
     "mine.forget": "Remove from this phone",
-    "mine.notDonorCta": "Register as a donor"
+    "mine.notDonorCta": "Register as a donor",
+    "home.smsTitle": "No internet? Use plain SMS",
+    "home.smsBody": "Text one line from any phone, even a basic keypad phone with mobile data off, to:",
+    "home.smsReg": "register as a donor",
+    "home.smsNeed": "ask for blood (alerts real donors)",
+    "home.smsNote": "Prototype: replies come while our gateway phone is online. Normal SMS charges apply. Please only send NEED for a real test."
   },
   "ur": {
     "need.title": "خون تلاش کریں",
@@ -109,6 +114,11 @@
     "mine.local": "اس فون سے رجسٹرڈ",
     "mine.smsHelp": "الرٹس ایس ایم ایس پر آتے ہیں۔ YES یا NO سے جواب دیں۔ سب الرٹس بند کرنے کے لیے STOP بھیجیں۔",
     "mine.forget": "اس فون سے ہٹائیں",
-    "mine.notDonorCta": "ڈونر کے طور پر رجسٹر ہوں"
+    "mine.notDonorCta": "ڈونر کے طور پر رجسٹر ہوں",
+    "home.smsTitle": "انٹرنیٹ نہیں؟ سادہ ایس ایم ایس بھیجیں",
+    "home.smsBody": "کسی بھی فون سے، سادہ فون سے بھی، موبائل ڈیٹا کے بغیر، ایک لائن اس نمبر پر بھیجیں:",
+    "home.smsReg": "ڈونر کے طور پر رجسٹر ہوں",
+    "home.smsNeed": "خون کی درخواست (اصلی ڈونرز کو پیغام جاتا ہے)",
+    "home.smsNote": "آزمائشی ورژن: جواب تب آتا ہے جب ہمارا گیٹ وے فون آن لائن ہو۔ عام ایس ایم ایس چارجز لاگو ہیں۔"
   }
 }
