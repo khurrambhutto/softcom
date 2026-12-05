@@ -3,6 +3,7 @@
 **Team:** Indus Coders · **Track:** Jugaad 2.0 (Softcom '27, ACM GIKI)
 
 Vena finds a blood donor for a patient's family using nothing but ordinary text messages. No app, no internet, no account. A family texts one number, nearby donors with the same blood group get an SMS, and the first donor who replies YES is connected to the family.
+The system is designed to help urgent blood requests reach eligible nearby donors even on basic phones without mobile internet.
 
 ## The problem
 
