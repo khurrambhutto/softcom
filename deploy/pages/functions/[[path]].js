@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: forwards every request to the laptop backend through the tunnel.
 // TUNNEL is rewritten by scripts/deploy-pages.sh.
-const TUNNEL = 'https://seller-output-loud-efforts.trycloudflare.com';
+const TUNNEL = 'https://estimate-admission-since-stockholm.trycloudflare.com';
 
 const OFFLINE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vena</title><body style="font-family:system-ui;background:#EEF7F3;color:#26324B;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px;text-align:center">
