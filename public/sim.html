@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood SMS Simulator</title>
+<style>
+  :root {
+    --bg: #f6f4f2; --panel: #ffffff; --ink: #1d1b1a; --muted: #6f6a66; --line: #e6e1dc;
+    --red: #c8102e; --red-soft: #fbe9ec; --in: #ffffff; --out: #e7f5ea; --chip: #f1eeeb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151312; --panel: #1f1c1b; --ink: #f1edea; --muted: #a39d98; --line: #33302d;
+      --red: #ff5a6e; --red-soft: #3a1d22; --in: #2a2725; --out: #1f3326; --chip: #2a2725;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 16px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .drop { color: var(--red); }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .stats { margin-left: auto; display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+  .stats b { color: var(--ink); }
+  main { display: grid; grid-template-columns: 240px minmax(0, 420px) minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+  .phones button { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: none; color: var(--ink);
+    border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; cursor: pointer; font: inherit; }
+  .phones button small { display: block; color: var(--muted); font-size: 12px; }
+  .phones button.on { border-color: var(--red); background: var(--red-soft); }
+  .custom { display: flex; gap: 6px; margin-top: 6px; }
+  input, textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
+  .btn { font: inherit; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; background: var(--red); color: #fff; white-space: nowrap; }
+  .btn.ghost { background: var(--chip); color: var(--ink); }
+  .phone { display: flex; flex-direction: column; height: 620px; max-height: 80vh; }
+  .phone .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .phone .top b { font-size: 16px; }
+  .phone .top span { color: var(--muted); font-size: 13px; }
+  .chat { flex: 1; overflow-y: auto; background: var(--bg); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 85%; padding: 8px 10px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; border: 1px solid var(--line); }
+  .msg.in { align-self: flex-end; background: var(--out); }
+  .msg.out { align-self: flex-start; background: var(--in); }
+  .msg time { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chips button { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  .compose { display: flex; gap: 6px; }
+  .feed { max-height: 560px; overflow-y: auto; font-size: 13px; }
+  .feed div { padding: 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  .feed .who { font-family: ui-monospace, monospace; color: var(--muted); }
+  .feed .dir-in .who::after { content: " → system"; }
+  .feed .dir-out .who::before { content: "system → "; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .empty { color: var(--muted); text-align: center; margin: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="drop">●</span> Blood SMS: Simulator</h1>
+  <p>Pretend to be any phone. Every message is exactly what a basic phone would send or receive.</p>
+  <div class="stats" id="stats"></div>
+</header>
+<main>
+  <section class="card phones">
+    <h2>Phones</h2>
+    <div id="phoneList"></div>
+    <div class="custom">
+      <input id="customPhone" placeholder="Any number, 03xx…" inputmode="tel">
+      <button class="btn ghost" id="useCustom">Use</button>
+    </div>
+  </section>
+
+  <section class="card phone">
+    <div class="top"><b id="phoneName"></b><span id="phoneNum"></span></div>
+    <div class="chat" id="chat"></div>
+    <div class="chips" id="chips"></div>
+    <form class="compose" id="compose">
+      <input id="text" autocomplete="off" placeholder="Type an SMS…" maxlength="320">
+      <button class="btn" type="submit">Send</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>All SMS traffic (numbers masked)</h2>
+    <div class="tools">
+      <button class="btn ghost" id="runSchedule">Run thalassemia schedule</button>
+      <button class="btn ghost" id="reset">Reset demo data</button>
+    </div>
+    <div class="feed" id="feed"></div>
+  </section>
+</main>
+<script>
+const PHONES = [
+  { name: 'Requester (Bilal)', phone: '03991112000', chips: ['NEED B+ Islamabad, G-8, PIMS URGENT', 'NEED B+ Islamabad, G-8, sundas', 'NEED O+ Lahore, Gulberg, mayo', 'CANCEL'] },
+  { name: 'Donor Ali (B+, G-9)', phone: '03991110001', chips: ['YES', 'NO', 'STOP'] },
+  { name: 'Donor Sara (B+, F-8)', phone: '03991110002', chips: ['YES', 'NO'] },
+  { name: 'New donor (Hina)', phone: '03991110010', chips: ['REG B+ Islamabad, G-9', 'REG o positive isb f7', 'STOP'] },
+  { name: 'Hospital staff', phone: '03991110099', chips: ['DONATED '] },
+];
+let current = PHONES[0];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const time = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function renderPhones() {
+  $('phoneList').innerHTML = PHONES.map((p, i) =>
+    `<button data-i="${i}" class="${p === current ? 'on' : ''}">${esc(p.name)}<small>${p.phone}</small></button>`).join('');
+  $('phoneName').textContent = current.name;
+  $('phoneNum').textContent = current.phone;
+  $('chips').innerHTML = (current.chips || []).map((c) => `<button type="button">${esc(c)}</button>`).join('');
+}
+$('phoneList').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  current = PHONES[+b.dataset.i]; lastChat = ''; renderPhones(); loadChat();
+};
+$('useCustom').onclick = () => {
+  const phone = $('customPhone').value.trim(); if (!phone) return;
+  current = { name: 'Custom phone', phone, chips: [] }; PHONES.push(current); renderPhones(); loadChat();
+};
+$('chips').onclick = (e) => { const b = e.target.closest('button'); if (b) { $('text').value = b.textContent; $('text').focus(); } };
+
+$('compose').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('text').value.trim(); if (!text) return;
+  $('text').value = '';
+  await fetch('/api/sim/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: current.phone, text }) });
+  refresh();
+};
+
+let lastChat = '';
+async function loadChat() {
+  const msgs = await (await fetch('/api/sim/messages?phone=' + encodeURIComponent(current.phone))).json();
+  const html = msgs.length ? msgs.map((m) => `<div class="msg ${m.direction}">${esc(m.text)}<time>${time(m.ts)}</time></div>`).join('')
+    : '<div class="empty">No messages yet. Tap a suggestion below or type an SMS.</div>';
+  if (html !== lastChat) { $('chat').innerHTML = html; $('chat').scrollTop = 1e9; lastChat = html; }
+}
+async function loadFeed() {
+  const rows = await (await fetch('/api/feed')).json();
+  $('feed').innerHTML = rows.map((m) => `<div class="dir-${m.direction}"><span class="who">${esc(m.phone_masked)}</span>: ${esc(m.text)}</div>`).join('') || '<div class="empty">No traffic yet.</div>';
+  const s = await (await fetch('/api/stats')).json();
+  $('stats').innerHTML = `<span><b>${s.donors}</b> donors</span><span><b>${s.open}</b> open</span><span><b>${s.matched}</b> matched</span><span><b>${s.done}</b> donated</span><span><b>${s.sms}</b> SMS</span>`;
+}
+const refresh = () => Promise.all([loadChat(), loadFeed()]).catch(() => {});
+$('reset').onclick = async () => {
+  if (!confirm('Delete all messages and requests and re-create demo donors?')) return;
+  const r = await fetch('/api/sim/reset', { method: 'POST' });
+  if (!r.ok) alert('Reset needs the admin key on the live server.');
+  lastChat = ''; refresh();
+};
+$('runSchedule').onclick = async () => {
+  const r = await (await fetch('/api/schedule/run', { method: 'POST' })).json();
+  alert(r.created ? `${r.created} scheduled request(s) created.` : 'No thalassemia patient is due in the next 3 days.');
+  refresh();
+};
+renderPhones(); refresh(); setInterval(refresh, 1500);
+</script>
+</body>
+</html>

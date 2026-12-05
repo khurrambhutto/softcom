@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEF7F3">
+<meta name="description" content="Find blood near you, or register as a donor. Donors stay private and reply by SMS.">
+<title>Vena</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'%3E%3Cpath d='M60 6C60 6 104 58 104 90a44 44 0 0 1-88 0C16 58 60 6 60 6z' fill='%23E8465B'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Fonts: Figtree, Fredoka and Gulzar from Google Fonts (SIL Open Font License). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fredoka:wght@500;600;700&family=Gulzar&display=swap">
+<style>
+/*CSS*/
+/* softcom: request counts side by side */
+.kv.kv--row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.kv.kv--row > div { background: var(--bg); border-radius: var(--r-md); padding: 8px 12px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<p class="proto-strip" data-i18n="protoStrip">Prototype with test data. In an emergency, call Rescue 1122.</p>
+
+<header class="top">
+  <a class="brand" href="#/" aria-label="Vena home">
+    <span class="brand-ur" lang="ur">وینا</span>
+    <span class="brand-en">Vena</span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#/" data-route="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>
+      <span data-i18n="nav.home">Home</span>
+    </a>
+    <a href="#/need" data-route="/need">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.6 4.6 6 8.2 6 11a6 6 0 0 1-12 0c0-2.8 2.4-6.4 6-11z"/></svg>
+      <span data-i18n="nav.need">Need blood</span>
+    </a>
+    <a href="#/donate" data-route="/donate">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      <span data-i18n="nav.donate">Donate</span>
+    </a>
+    <a href="#/mine" data-route="/mine">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+      <span data-i18n="nav.mine">My activity</span>
+    </a>
+  </nav>
+  <button class="lang" type="button" id="lang-toggle"></button>
+</header>
+
+<main id="main" class="main" tabindex="-1">
+  <div id="app" aria-live="polite"></div>
+</main>
+
+<footer class="foot">
+  <p data-i18n="foot.note">Donate at licensed blood banks. Verify listing details before travel.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const DICT = /*DICT*/;
+
+// ---------- i18n ----------
+let current = 'en';
+try { current = localStorage.getItem('vena.lang') === 'ur' ? 'ur' : 'en'; } catch (_) {}
+const lang = () => current;
+const locale = () => (current === 'ur' ? 'ur-PK' : 'en-PK');
+function setLang(next) {
+  current = next;
+  try { localStorage.setItem('vena.lang', next); } catch (_) {}
+  document.documentElement.lang = next;
+  document.documentElement.dir = next === 'ur' ? 'rtl' : 'ltr';
+}
+function rawT(key, params) {
+  let s = (DICT[current] && DICT[current][key]) || DICT.en[key] || key;
+  if (params) for (const [k, v] of Object.entries(params)) s = s.split('{' + k + '}').join(String(v ?? ''));
+  return s;
+}
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Dictionary strings are trusted; params may be user text, so escape them.
+const t = (key, params) => rawT(key, params && Object.fromEntries(Object.entries(params).map(([k, v]) => [k, esc(v)])));
+
+// ---------- helpers ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $app = $('#app');
+const GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
+const prettyGroup = (g) => g.replace('-', '−');
+const fmtDate = (ms) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(ms));
+
+async function api(path, body) {
+  let res;
+  try {
+    res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  } catch (_) { return { ok: false, status: 0, data: { error: 'network' } }; }
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+const store = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? fallback; } catch (_) { return fallback; } },
+  set(key, v) { try { v == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(v)); } catch (_) {} },
+  get requests() { const l = store.get('vena.requests', []); return Array.isArray(l) ? l : []; },
+  addRequest(r) { store.set('vena.requests', [r, ...store.requests.filter((x) => x.code !== r.code)].slice(0, 20)); },
+  tokenFor(code) { const r = store.requests.find((x) => x.code === code); return r && r.token; },
+  get donor() { return store.get('vena.donor', null); },
+  set donor(v) { store.set('vena.donor', v); },
+};
+
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+// ---------- shared pieces ----------
+function bagFace(g) {
+  const neg = g.endsWith('-');
+  return `<span class="bag-face" dir="ltr">
+    <span class="bag-abo">${g.replace(/[+-]$/, '')}<span class="bag-sign">${neg ? '−' : '+'}</span></span>
+    <span class="bag-rh" dir="auto">${t(neg ? 'rhNeg' : 'rhPos')}</span>
+  </span>`;
+}
+const bagClass = (g) => [g.endsWith('-') ? 'bag--neg' : '', g.startsWith('AB') ? 'bag--ab' : ''].join(' ');
+const bagMini = (g, extra = '') => `<span class="bag bag--mini ${bagClass(g)} ${extra}" aria-label="${esc(prettyGroup(g))}">${bagFace(g)}</span>`;
+
+const mascot = (cls = '') => `<svg class="mascot ${cls}" viewBox="0 0 120 140" aria-hidden="true" focusable="false">
+  <path d="M60 6C60 6 104 58 104 90a44 44 0 0 1-88 0C16 58 60 6 60 6z" fill="#E8465B"/>
+  <path d="M60 6C60 6 104 58 104 90a44 44 0 0 1-12 30C96 70 70 34 60 6z" fill="#D63A50" opacity=".55"/>
+  <ellipse cx="38" cy="70" rx="7" ry="14" transform="rotate(28 38 70)" fill="#fff" opacity=".45"/>
+  <circle cx="34" cy="104" r="7" fill="#FF9AAA" opacity=".9"/>
+  <circle cx="86" cy="104" r="7" fill="#FF9AAA" opacity=".9"/>
+  <ellipse cx="47" cy="92" rx="5.5" ry="7.5" fill="#26324B"/>
+  <ellipse cx="73" cy="92" rx="5.5" ry="7.5" fill="#26324B"/>
+  <circle cx="49" cy="89" r="2" fill="#fff"/><circle cx="75" cy="89" r="2" fill="#fff"/>
+  <path d="M50 108q10 9 20 0" stroke="#26324B" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+const ICONS = {
+  hospital: '<path d="M4 20V8l8-4 8 4v12M9 20v-5h6v5M12 8v4M10 10h4"/>',
+  lock: '<rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  shield: '<path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+};
+const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+
+const groupPicker = (name, selected) => `<div class="bag-grid">${GROUPS.map((g) => `
+  <label class="bag ${bagClass(g)}">
+    <input type="radio" name="${name}" value="${g}" ${g === selected ? 'checked' : ''} aria-label="${prettyGroup(g)}">
+    ${bagFace(g)}
+  </label>`).join('')}</div>`;
+
+const chips = (name, items, selected) => `<div class="chips">${items.map(([v, label]) => `
+  <label class="chip"><input type="radio" name="${name}" value="${esc(v)}" ${v === selected ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
+
+const field = ({ name, label, control, optional }) => `<div class="field" data-field="${name}">
+  <label for="f-${name}">${label}${optional ? ` <span class="opt">(${t('optional')})</span>` : ''}</label>
+  ${control}
+  <p class="error" id="e-${name}" hidden></p>
+</div>`;
+const fieldset = ({ name, legend, body }) => `<fieldset class="field" data-field="${name}" aria-describedby="e-${name}">
+  <legend>${legend}</legend>${body}<p class="error" id="e-${name}" hidden></p>
+</fieldset>`;
+const input = (name, attrs = '') => `<input id="f-${name}" name="${name}" aria-describedby="e-${name}" ${attrs}>`;
+
+function clearErrors(form) {
+  form.querySelectorAll('.error').forEach((el) => { el.hidden = true; el.textContent = ''; });
+  form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
+  form.querySelectorAll('.field.invalid').forEach((el) => el.classList.remove('invalid'));
+  const top = form.querySelector('.form-error'); if (top) top.hidden = true;
+}
+function showErrors(form, errors) {
+  let first = null;
+  for (const [name, key] of Object.entries(errors)) {
+    const wrap = form.querySelector(`[data-field="${name}"]`);
+    if (!wrap) continue;
+    wrap.classList.add('invalid');
+    const msg = wrap.querySelector('.error'); msg.textContent = rawT(key); msg.hidden = false;
+    const ctl = wrap.querySelector('input:not([type=hidden]), select, textarea');
+    if (ctl && ctl.type !== 'radio') ctl.setAttribute('aria-invalid', 'true');
+    first = first || wrap;
+  }
+  if (first) {
+    first.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (first.querySelector('input:not([type=hidden]), select, textarea') || first).focus({ preventScroll: true });
+  }
+}
+function formError(form, msg) {
+  const el = form.querySelector('.form-error');
+  el.innerHTML = `<p>${esc(msg)}</p>`; el.hidden = false; el.focus();
+}
+async function submitting(button, fn) {
+  const label = button.innerHTML;
+  button.disabled = true;
+  button.innerHTML = `<span class="spinner" aria-hidden="true"></span>${t('sending')}`;
+  try { return await fn(); } finally { button.disabled = false; button.innerHTML = label; }
+}
+const errKey = (code) => ({ network: 'err.network', limit: 'err.limit', phone: 'err.mobile' }[code] || 'err.server');
+
+// Places (cities, areas, hospitals) come from the backend once and are cached.
+let places = null;
+async function getPlaces() {
+  if (places) return places;
+  const r = await api('/api/places');
+  if (!r.ok) throw new Error('places');
+  places = r.data;
+  return places;
+}
+const cityOf = (key) => places && places.cities.find((c) => c.key === key);
+const cityOptions = (sel) => `<option value="">${t('f.cityPick')}</option>` +
+  places.cities.map((c) => `<option value="${esc(c.key)}" ${c.key === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+const areaOptions = (cityKey, sel) => {
+  const c = cityOf(cityKey);
+  return `<option value="">${t('f.areaPick')}</option>` +
+    (c ? c.areas.map((a) => `<option ${a === sel ? 'selected' : ''}>${esc(a)}</option>`).join('') : '');
+};
+function placeFields(state) {
+  return field({ name: 'city', label: t('f.city'), control: `<select id="f-city" name="city" aria-describedby="e-city">${cityOptions(state.city)}</select>` }) +
+    field({ name: 'area', label: t('f.area'), control: `<select id="f-area" name="area" aria-describedby="e-area">${areaOptions(state.city, state.area)}</select>` });
+}
+function bindPlace(form) {
+  const city = $('#f-city', form), area = $('#f-area', form);
+  city.addEventListener('change', () => { area.innerHTML = areaOptions(city.value, ''); });
+}
+
+function loadingView() {
+  $app.innerHTML = `<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>${t('loading')}</div>`;
+}
+function failedView() {
+  $app.innerHTML = `<section class="page"><div class="empty">
+    <p>${t('loadFailed')}</p>
+    <button class="btn btn-ghost" type="button" data-retry>${t('retry')}</button>
+  </div></section>`;
+  $('[data-retry]', $app).addEventListener('click', render);
+}
+
+// ---------- Home ----------
+async function viewHome() {
+  $app.innerHTML = `
+  <section class="hero">
+    <div class="hero-text">
+      <div class="hero-hello">
+        ${mascot('mascot--hero')}
+        <p class="hero-mark" lang="ur" aria-hidden="true">وینا</p>
+      </div>
+      <h1 tabindex="-1">${t('home.title')}</h1>
+      <p class="hero-description">${t('home.description')}</p>
+    </div>
+    <div class="hero-groups">
+      <h2 id="choose-group">${t('home.chooseGroup')}</h2>
+      <nav class="bag-grid bag-grid--hero" aria-labelledby="choose-group">
+        ${GROUPS.map((g) => `<a class="bag ${bagClass(g)}" href="#/need?group=${encodeURIComponent(g)}"
+          aria-label="${t('home.groupAria', { g: prettyGroup(g) })}">${bagFace(g)}</a>`).join('')}
+      </nav>
+    </div>
+  </section>
+
+  <ul class="trust">
+    <li>${icon('hospital')}<span>${t('home.trust1')}</span></li>
+    <li>${icon('lock')}<span>${t('home.trust2')}</span></li>
+    <li>${icon('shield')}<span>${t('home.trust3')}</span></li>
+  </ul>
+
+  <section class="home-grid">
+    <div class="donor-cta">
+      <svg class="donor-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      <h2>${t('home.donorTitle')}</h2>
+      <p>${t('home.donorBody')}</p>
+      <a class="btn btn-ink" href="#/donate">${t('home.donorCta')}</a>
+    </div>
+    <div class="process">
+      <h2>${t('home.processTitle')}</h2>
+      <ol class="flow">
+        ${[1, 3, 4].map((i) => `<li><strong>${t(`home.s${i}`)}</strong><span>${t(`home.s${i}b`)}</span></li>`).join('')}
+      </ol>
+    </div>
+  </section>
+
+  <section class="ledger" data-home-stats aria-labelledby="ledger-h" hidden></section>`;
+
+  const id = renderId;
+  const r = await api('/api/stats');
+  if (!r.ok || id !== renderId) return;
+  const s = r.data;
+  const ledger = $('[data-home-stats]', $app);
+  ledger.innerHTML = `
+    <h2 id="ledger-h" class="ledger-title">${t('home.today')}</h2>
+    <dl>
+      <div><dt>${t('home.statDonors')}</dt><dd>${Number(s.donors) || 0}</dd></div>
+      <div><dt>${t('home.statRequests')}</dt><dd>${Number(s.open) || 0}</dd></div>
+      <div><dt>${t('home.statMatched')}</dt><dd>${(Number(s.matched) || 0) + (Number(s.done) || 0)}</dd></div>
+    </dl>`;
+  ledger.hidden = false;
+}
+
+// ---------- Need blood: group + place -> blood banks -> message donors ----------
+const need = { group: '', city: '', area: '', hospital: '', phone: '', urgent: '1' };
+
+async function viewNeed(_m, query) {
+  await getPlaces();
+  const g = query.get('group');
+  if (GROUPS.includes(g)) need.group = g;
+  $app.innerHTML = `
+  <section class="page page--form">
+    <header class="page-head"><h1 tabindex="-1">${t('need.title')}</h1></header>
+    <form id="need-form" novalidate>
+      <div class="form-error" role="alert" tabindex="-1" hidden></div>
+      ${fieldset({ name: 'group', legend: t('need.group'), body: groupPicker('group', need.group) })}
+      ${placeFields(need)}
+      <div class="form-foot"><button class="btn btn-primary btn-block" type="submit">${t('need.show')}</button></div>
+    </form>
+  </section>`;
+  const form = $('#need-form', $app);
+  bindPlace(form);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault(); clearErrors(form);
+    const f = new FormData(form);
+    need.group = f.get('group') || ''; need.city = f.get('city') || ''; need.area = f.get('area') || '';
+    const errors = {};
+    if (!need.group) errors.group = 'err.choose';
+    if (!need.city) errors.city = 'err.choose';
+    if (!need.area) errors.area = 'err.choose';
+    if (Object.keys(errors).length) return showErrors(form, errors);
+    location.hash = '#/banks';
+  });
+}
+
+async function viewBanks() {
+  if (!need.group || !need.city || !need.area) { location.hash = '#/need'; return; }
+  $app.innerHTML = `
+  <section class="page">
+    <article class="ticket">
+      ${bagMini(need.group, 'bag--lg')}
+      <div class="ticket-main">
+        <h1 tabindex="-1">${t('banks.title', { g: prettyGroup(need.group), area: need.area })}</h1>
+        <p class="ticket-where">${esc(cityOf(need.city)?.name || '')}</p>
+      </div>
+    </article>
+    <div class="req-grid">
+      <section class="panel">
+        <h2>${t('req.banksTitle')}</h2>
+        <p class="muted">${t('banks.note')}</p>
+        <div data-banks><div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>${t('loading')}</div></div>
+      </section>
+      <div class="req-side">
+        <section class="panel">
+          <h2>${t('home.s3')}</h2>
+          <p class="muted">${t('home.s3b')}</p>
+          <a class="btn btn-primary btn-block" href="#/ask">${t('banks.ask')}</a>
+        </section>
+      </div>
+    </div>
+  </section>`;
+  const id = renderId;
+  const r = await api(`/api/banks?city=${encodeURIComponent(need.city)}&area=${encodeURIComponent(need.area)}`);
+  if (id !== renderId) return;
+  const box = $('[data-banks]', $app);
+  if (!r.ok) { box.innerHTML = `<p class="error">${t(errKey(r.data.error))}</p>`; return; }
+  box.innerHTML = r.data.banks.length ? `<ul class="banks">${r.data.banks.map((b) => `
+    <li>
+      <div>
+        <p class="bank-name">${esc(b.name)}</p>
+        ${b.km != null ? `<p class="bank-addr">${t('banks.km', { km: b.km })}</p>` : ''}
+      </div>
+      <a class="btn btn-ghost btn-sm" href="${esc(b.maps)}" target="_blank" rel="noopener">${t('req.directions')}</a>
+    </li>`).join('')}</ul>` : `<p class="muted">${t('req.noBanks')}</p>`;
+}
+
+async function viewAsk() {
+  await getPlaces();
+  if (!need.group || !need.city || !need.area) { location.hash = '#/need'; return; }
+  const c = cityOf(need.city);
+  $app.innerHTML = `
+  <section class="page page--form">
+    <header class="page-head"><h1 tabindex="-1">${t('ask.title', { g: prettyGroup(need.group) })}</h1>
+      <p class="muted">${esc(need.area)}, ${esc(c.name)}</p></header>
+    <form id="ask-form" novalidate>
+      <div class="form-error" role="alert" tabindex="-1" hidden></div>
+      ${field({ name: 'hospital', label: t('ask.hospital'), control: `<select id="f-hospital" name="hospital">
+        <option value="">${t('ask.noHospital')}</option>
+        ${c.hospitals.map((h) => `<option ${h === need.hospital ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>` })}
+      ${field({ name: 'phone', label: t('ask.phone'),
+        control: input('phone', `type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="0300 1234567" value="${esc(need.phone)}"`) })}
+      ${fieldset({ name: 'urgent', legend: t('ask.when'), body: chips('urgent', [['1', t('ask.today')], ['0', t('ask.week')]], need.urgent) })}
+      <p class="note">${t('ask.privacy')}</p>
+      <div class="form-foot"><button class="btn btn-primary btn-block" type="submit">${t('ask.submit')}</button></div>
+    </form>
+  </section>`;
+  const form = $('#ask-form', $app);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); clearErrors(form);
+    const f = new FormData(form);
+    need.hospital = f.get('hospital') || ''; need.phone = String(f.get('phone') || '').trim(); need.urgent = f.get('urgent') || '1';
+    if (!/^(\+92|0092|92|0)?3\d{9}$/.test(need.phone.replace(/[\s-]/g, ''))) return showErrors(form, { phone: 'err.mobile' });
+    const r = await submitting($('[type=submit]', form), () => api('/api/requests', {
+      blood: need.group, city: need.city, area: need.area, hospital: need.hospital, phone: need.phone, urgent: need.urgent === '1' }));
+    if (!r.ok) {
+      if (r.data.error === 'phone') return showErrors(form, { phone: 'err.mobile' });
+      return formError(form, rawT(errKey(r.data.error)));
+    }
+    store.addRequest({ code: r.data.code, token: r.data.token, blood: need.group, area: need.area, created: Date.now() });
+    location.hash = `#/r/${r.data.code}?new=1`;
+  });
+}
+
+// ---------- Request status ----------
+let poll = null;
+const stopPoll = () => { if (poll) clearInterval(poll); poll = null; };
+
+async function viewRequest([, code], query) {
+  const token = store.tokenFor(code);
+  const isNew = query.get('new') === '1';
+  const draw = async () => {
+    const id = renderId;
+    const r = token ? await api(`/api/requests/${encodeURIComponent(code)}?token=${encodeURIComponent(token)}`) : { ok: false, status: 404, data: {} };
+    if (id !== renderId) return;
+    if (!r.ok) {
+      stopPoll();
+      $app.innerHTML = `<section class="page"><div class="empty">
+        <p>${r.status === 404 ? t('r.notFound') : t('loadFailed')}</p>
+        <a class="btn btn-ghost" href="#/mine">${t('nav.mine')}</a></div></section>`;
+      return;
+    }
+    const s = r.data;
+    const where = [s.hospital, s.area, s.city].filter(Boolean).map(esc).join(', ');
+    const open = ['open', 'nodonor', 'matched'].includes(s.status);
+    const step = s.status === 'open' || s.status === 'nodonor' ? (s.asked ? 1 : 0) : s.status === 'matched' ? 2 : 3;
+    const steps = [
+      [t('r.step1'), ''],
+      [t('r.step2'), s.asked ? t('r.step2d', { n: s.asked }) : (s.status === 'nodonor' ? t('req.noDonors') : '')],
+      [t('r.step3'), s.donor ? esc(s.donor.name || '') : ''],
+      [s.status === 'done' ? t('r.done') : t('r.step4'), ''],
+    ];
+    let donor = '';
+    if (s.status === 'matched' && s.donor) {
+      const tel = String(s.donor.phone || ''), wa = '92' + tel.replace(/^0/, '');
+      donor = `<section class="panel">
+        <h2>${t('r.found')}</h2>
+        <p class="donor-name">${esc(s.donor.name || '')}</p>
+        ${s.donor.distanceKm != null ? `<p class="muted">${t('r.kmAway', { km: Number(s.donor.distanceKm).toFixed(1) })}</p>` : ''}
+        <div class="alert-actions">
+          <a class="btn btn-primary" href="tel:${esc(tel)}">${t('r.call')}</a>
+          <a class="btn btn-ghost" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+        <button class="btn btn-ink btn-block" type="button" data-got>${t('r.got')}</button>
+      </section>`;
+    }
+    $app.innerHTML = `
+    <section class="page">
+      ${isNew ? `<div class="sent" role="status">${mascot('mascot--sm')}
+        <div><p class="sent-title">${t('r.sentTitle')}</p><p>${t('r.sentBody')}</p></div></div>` : ''}
+      <article class="ticket ${isNew ? 'ticket--new' : ''}">
+        ${bagMini(s.blood, 'bag--lg')}
+        <div class="ticket-main">
+          <p class="ticket-ref" dir="ltr">${esc(s.code)}</p>
+          <h1 tabindex="-1">${s.status === 'matched' ? t('r.found') : s.status === 'nodonor' ? t('r.nodonor') : open ? t('status.open') : s.status === 'done' ? t('r.done') : t('status.closed')}</h1>
+          <p class="ticket-where">${where}</p>
+          <p class="ticket-meta"><span class="urg urg--${s.urgency === 'URGENT' ? 'now' : 'today'}">${s.urgency === 'URGENT' ? t('ask.today') : t('ask.week')}</span></p>
+        </div>
+      </article>
+      <div class="req-grid">
+        <section class="panel">
+          <h2>${t('req.progress')}</h2>
+          <ol class="timeline">${steps.map(([title, detail], i) => {
+            const st = i < step ? 'done' : i === step ? 'now' : 'next';
+            return `<li class="tl tl--${st}" ${st === 'now' ? 'aria-current="step"' : ''}>
+              <span class="tl-dot" aria-hidden="true"></span>
+              <div class="tl-body"><p class="tl-title">${title}</p>${detail ? `<p class="tl-detail">${detail}</p>` : ''}</div></li>`;
+          }).join('')}</ol>
+          ${open ? `<dl class="kv kv--row">
+            <div><dt>${t('r.asked')}</dt><dd>${Number(s.asked) || 0}</dd></div>
+            <div><dt>${t('r.waiting')}</dt><dd>${Number(s.waiting) || 0}</dd></div>
+            <div><dt>${t('r.declined')}</dt><dd>${Number(s.declined) || 0}</dd></div>
+          </dl>` : ''}
+          ${open && s.status !== 'matched' && !s.waiting ? `<button class="btn btn-primary btn-block" type="button" data-more>${t('r.more')}</button>` : ''}
+          ${open ? `<button class="btn btn-ghost btn-danger" type="button" data-cancel>${t('req.cancel')}</button>` : ''}
+        </section>
+        <div class="req-side">${donor}</div>
+      </div>
+    </section>`;
+    const act = (path, body) => async (ev) => {
+      await submitting(ev.currentTarget, () => api(`/api/requests/${encodeURIComponent(code)}/${path}`, { token, ...body }));
+      draw();
+    };
+    $('[data-more]', $app)?.addEventListener('click', act('more'));
+    $('[data-got]', $app)?.addEventListener('click', act('close', { received: true }));
+    $('[data-cancel]', $app)?.addEventListener('click', (ev) => {
+      if (!confirm(rawT('req.cancelConfirm'))) return;
+      act('close', { received: false })(ev).then(() => toast(rawT('req.cancelled')));
+    });
+    if (!open) stopPoll();
+  };
+  await draw();
+  stopPoll();
+  poll = setInterval(() => { if (!document.hidden) draw(); }, 4000);
+}
+
+// ---------- Donate ----------
+async function viewDonate() {
+  await getPlaces();
+  const today = new Date().toISOString().slice(0, 10);
+  $app.innerHTML = `
+  <section class="page page--form">
+    <header class="page-head"><h1 tabindex="-1">${t('don.title')}</h1></header>
+    ${store.donor ? `<p class="note">${t('don.already')} <a href="#/mine">${t('don.alreadyLink')}</a></p>` : ''}
+    <form id="donor-form" novalidate>
+      <div class="form-error" role="alert" tabindex="-1" hidden></div>
+      ${fieldset({ name: 'blood', legend: t('don.blood'), body: groupPicker('blood', '') })}
+
+      <h2 class="form-section">${t('don.about')}</h2>
+      ${field({ name: 'name', label: t('don.name'), control: input('name', 'type="text" autocomplete="name" maxlength="40"') })}
+      ${field({ name: 'phone', label: t('don.phone'),
+        control: input('phone', 'type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="0300 1234567"') })}
+      ${fieldset({ name: 'gender', legend: t('don.gender'), body: chips('gender', ['female', 'male', 'other'].map((g) => [g, t('gender.' + g)]), '') })}
+
+      <h2 class="form-section">${t('don.where')}</h2>
+      ${placeFields({})}
+
+      <h2 class="form-section">${t('don.history')}</h2>
+      <label class="check first-donation"><input type="checkbox" name="firstDonation"><span>${t('don.first')}</span></label>
+      <div data-donation-date>
+        ${field({ name: 'lastDonated', label: t('don.last'), control: input('lastDonated', `type="date" max="${today}"`) })}
+      </div>
+
+      <div class="field check" data-field="consent">
+        <label><input type="checkbox" name="consent" aria-describedby="e-consent"><span>${t('don.consent')}</span></label>
+        <p class="error" id="e-consent" hidden></p>
+      </div>
+
+      <div class="form-foot"><button class="btn btn-primary btn-block" type="submit">${t('don.submit')}</button></div>
+    </form>
+  </section>`;
+  const form = $('#donor-form', $app);
+  bindPlace(form);
+  const first = $('[name=firstDonation]', form), dateEl = $('#f-lastDonated', form);
+  first.addEventListener('change', () => {
+    $('[data-donation-date]', form).hidden = first.checked;
+    dateEl.disabled = first.checked;
+    if (first.checked) dateEl.value = '';
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); clearErrors(form);
+    const f = new FormData(form);
+    const body = {
+      name: String(f.get('name') || '').trim(), phone: String(f.get('phone') || '').trim(),
+      blood: f.get('blood') || '', gender: f.get('gender') || '', city: f.get('city') || '', area: f.get('area') || '',
+      lastDonated: first.checked ? null : (dateEl.value || null), consent: !!f.get('consent'),
+    };
+    const errors = {};
+    if (!body.blood) errors.blood = 'err.choose';
+    if (!body.name) errors.name = 'err.required';
+    if (!/^(\+92|0092|92|0)?3\d{9}$/.test(body.phone.replace(/[\s-]/g, ''))) errors.phone = 'err.mobile';
+    if (!body.gender) errors.gender = 'err.choose';
+    if (!body.city) errors.city = 'err.choose';
+    if (!body.area) errors.area = 'err.choose';
+    if (!first.checked && !body.lastDonated) errors.lastDonated = 'err.required';
+    if (body.lastDonated && body.lastDonated > today) errors.lastDonated = 'err.invalidDate';
+    if (!body.consent) errors.consent = 'err.consent';
+    if (Object.keys(errors).length) return showErrors(form, errors);
+
+    const r = await submitting($('[type=submit]', form), () => api('/api/donors', body));
+    if (!r.ok) {
+      const map = { phone: ['phone', 'err.mobile'], blood: ['blood', 'err.choose'], gender: ['gender', 'err.choose'],
+        consent: ['consent', 'err.consent'], area: ['area', 'err.choose'], date: ['lastDonated', 'err.invalidDate'] }[r.data.error];
+      return map ? showErrors(form, { [map[0]]: map[1] }) : formError(form, rawT(errKey(r.data.error)));
+    }
+    // Keep only what this phone needs to show "My activity". The mobile number is not stored here.
+    store.donor = { name: body.name, blood: body.blood, area: body.area, city: cityOf(body.city)?.name || '', eligibleFrom: r.data.eligibleFrom || Date.now() };
+    location.hash = '#/mine?welcome=1';
+  });
+}
+
+// ---------- My activity ----------
+async function viewMine(_m, query) {
+  const d = store.donor;
+  const reqs = store.requests;
+  const donorHtml = d ? `
+    ${query.get('welcome') ? `<div class="sent" role="status">${mascot('mascot--sm')}
+      <div><p class="sent-title">${t('don.okTitle')}</p><p>${t('don.okSms')}</p></div></div>` : ''}
+    <section class="donor-card">
+      ${bagMini(d.blood, 'bag--lg')}
+      <div class="donor-card-main">
+        <p class="donor-name">${esc(d.name)}</p>
+        <p class="muted">${[d.area, d.city].filter(Boolean).map(esc).join(', ')}</p>
+        <p class="elig ${d.eligibleFrom <= Date.now() ? 'elig--yes' : ''}">${d.eligibleFrom <= Date.now() ? t('mine.eligibleNow') : t('mine.eligibleFrom', { date: fmtDate(d.eligibleFrom) })}</p>
+        <p class="muted small">${t('mine.local')}</p>
+      </div>
+    </section>
+    <section class="block">
+      <h2>${t('mine.alertsTitle')}</h2>
+      <div class="empty empty--friendly">${mascot('mascot--xs')}<p>${t('mine.smsHelp')}</p></div>
+    </section>
+    <p class="quiet-actions"><button class="link" type="button" data-forget>${t('mine.forget')}</button></p>`
+    : `<section class="panel">
+      <h2>${t('mine.notDonor')}</h2>
+      <a class="btn btn-ink" href="#/donate">${t('mine.notDonorCta')}</a>
+    </section>`;
+
+  $app.innerHTML = `
+  <section class="page">
+    <header class="page-head"><h1 tabindex="-1">${t('mine.title')}</h1></header>
+    ${donorHtml}
+    <section class="block">
+      <h2>${t('mine.requestsTitle')}</h2>
+      ${reqs.length ? `<ul class="req-list">${reqs.map((r) => `<li><a href="#/r/${esc(r.code)}">
+        ${bagMini(r.blood)}
+        <span class="req-list-main"><strong dir="ltr">${esc(r.code)}</strong><span class="muted">${esc(r.area)}</span></span>
+        <span class="status" data-status="${esc(r.code)}">${t('loading')}</span>
+      </a></li>`).join('')}</ul>` : `<p class="empty">${t('mine.requestsEmpty')}</p>`}
+    </section>
+  </section>`;
+
+  $('[data-forget]', $app)?.addEventListener('click', () => { store.donor = null; render(); });
+  const id = renderId;
+  for (const r of reqs) {
+    api(`/api/requests/${encodeURIComponent(r.code)}?token=${encodeURIComponent(r.token)}`).then((res) => {
+      if (id !== renderId) return;
+      const el = $app.querySelector(`[data-status="${CSS.escape(r.code)}"]`);
+      if (!el) return;
+      const st = res.ok ? res.data.status : null;
+      const label = { open: t('status.open'), nodonor: t('r.nodonor'), matched: t('r.found'), done: t('r.done'), closed: t('status.closed') }[st];
+      el.textContent = label || rawT('service.statusUnavailable');
+      el.classList.add('status--' + ({ open: 'open', nodonor: 'open', matched: 'donor_confirmed' }[st] || 'closed'));
+    });
+  }
+}
+
+// ---------- Router ----------
+const routes = [
+  [/^\/$/, viewHome],
+  [/^\/need$/, viewNeed],
+  [/^\/banks$/, viewBanks],
+  [/^\/ask$/, viewAsk],
+  [/^\/r\/([A-Z0-9]+)$/, viewRequest],
+  [/^\/donate$/, viewDonate],
+  [/^\/mine$/, viewMine],
+];
+const navOf = { need: 'need', banks: 'need', ask: 'need', r: 'mine', donate: 'donate', mine: 'mine' };
+
+function applyChrome() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = rawT(el.dataset.i18n); });
+  const btn = $('#lang-toggle');
+  btn.textContent = rawT('langToggle');
+  btn.setAttribute('aria-label', rawT('langToggleAria'));
+  btn.lang = lang() === 'ur' ? 'en' : 'ur';
+  $('.brand').setAttribute('aria-label', rawT('brandAria'));
+  document.title = lang() === 'ur' ? 'وینا' : 'Vena';
+}
+
+let lastPath = null;
+let renderId = 0;
+async function render() {
+  stopPoll();
+  const raw = location.hash.slice(1) || '/';
+  const [path, qs] = raw.split('?');
+  const query = new URLSearchParams(qs || '');
+  let route = routes.find(([re]) => re.test(path)) || routes[0];
+  const match = path.match(route[0]) || [path];
+
+  const top = navOf[path.split('/')[1]] || '';
+  document.querySelectorAll('.nav a').forEach((a) => {
+    const r = (a.dataset.route || '/').split('/')[1] || '';
+    if (r === top) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+
+  const id = ++renderId;
+  const navigated = path !== lastPath;
+  if (navigated) loadingView();
+  try {
+    await route[1](match, query);
+  } catch (e) {
+    if (id === renderId) failedView();
+    return;
+  }
+  if (navigated && id === renderId) {
+    lastPath = path;
+    window.scrollTo(0, 0);
+    $app.querySelector('h1')?.focus({ preventScroll: true });
+  }
+}
+
+$('#lang-toggle').addEventListener('click', () => {
+  setLang(lang() === 'ur' ? 'en' : 'ur');
+  applyChrome();
+  lastPath = null;
+  render();
+});
+
+setLang(lang());
+applyChrome();
+window.addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>

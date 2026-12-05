@@ -1,0 +1,11 @@
+.neon
+node_modules/
+.env.local
+.env
+data/
+# kept local only (not part of the public code repo)
+docs/
+assets/
+AGENTS.md
+PLAN.md
+scripts/build-docs.cjs
