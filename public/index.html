@@ -172,9 +172,13 @@ html[dir='rtl'] .brand-en { display: none; }
   transition: background-color .15s, color .15s;
 }
 html[dir='rtl'] .nav a { font-size: 1rem; font-weight: 400; line-height: 1.8; gap: 2px; }
-.nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.nav svg { width: 24px; height: 24px; fill: currentColor; stroke: none; }
+.nav a[data-route="/"] svg { fill: var(--teal); }
+.nav a[data-route="/need"] svg { fill: var(--coral); }
+.nav a[data-route="/donate"] svg { fill: var(--sun-deep); }
+.nav a[data-route="/mine"] svg { fill: var(--lilac); }
 .nav a[aria-current] { color: var(--coral-deep); background: var(--coral-wash); }
-.nav a[aria-current] svg { fill: var(--coral); stroke: var(--coral-deep); }
+.nav a[aria-current] svg { fill: var(--coral); }
 
 .main { display: block; max-width: 1080px; margin: 0 auto; padding: 24px var(--gap) 40px; outline: none; }
 
@@ -323,6 +327,7 @@ html[dir='rtl'] .btn { font-family: var(--urdu); font-size: var(--fs-md); font-w
 }
 .hero-hello { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .hero-description { margin-top: 12px; max-width: 38ch; font-size: var(--fs-sm); color: var(--ink-2); }
+.hero-image { display: block; width: 100%; max-height: 200px; margin-top: 18px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-lg); }
 .hero-groups { display: grid; gap: 16px; min-width: 0; }
 .hero-groups h2 { font-size: var(--fs-lg); }
 .hero-mark {
@@ -890,19 +895,19 @@ html[dir='rtl'] .city-picker-option { min-block-size: 60px; padding-block: 8px; 
   </a>
   <nav class="nav" aria-label="Main">
     <a href="#/" data-route="/">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6,19H9V13h6v6h3V10L12,5.5L6,10v9ZM4,21V9l8-6l8,6V21H13V15H11v6H4Zm8-8.75Z"/></svg>
       <span data-i18n="nav.home">Home</span>
     </a>
     <a href="#/need" data-route="/need">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.6 4.6 6 8.2 6 11a6 6 0 0 1-12 0c0-2.8 2.4-6.4 6-11z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.29,19.65Q4,17.3 4,13.8q0-2.5 1.99-5.44Q7.98,5.43 12,2q4.03,3.43 6.01,6.36T20,13.8q0,3.5-2.29,5.85T12,22q-3.42,0-5.71-2.35ZM16.3,18.24Q18,16.48 18,13.8q0-1.82-1.51-4.13Q14.98,7.38 12,4.65Q9.03,7.38 7.51,9.67Q6,11.98 6,13.8q0,2.68 1.7,4.44T12,20t4.3-1.76ZM9,18h6V16H9v2Zm2-3h2V13h2V11H13V9H11v2H9v2h2v2Zm1-3Z"/></svg>
       <span data-i18n="nav.need">Need blood</span>
     </a>
     <a href="#/donate" data-route="/donate">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      <svg viewBox="0 -78 90 90" aria-hidden="true"><path d="M62.726-32.942L53.455-41.424Q44.184-50.024 42.212-54.127Q40.239-58.229 40.239-61.07Q40.239-66.198 43.75-69.67Q47.261-73.141 52.587-73.102Q55.546-73.102 58.149-71.84Q60.753-70.577 62.726-68.368Q64.58-70.617 67.262-71.879Q69.945-73.141 72.904-73.102Q78.032-73.102 81.622-69.512Q85.212-65.922 85.212-60.794Q85.212-57.914 83.318-53.89Q81.425-49.866 72.194-41.424L62.726-32.942ZM62.726-42.528L67.341-46.552Q73.456-51.878 75.783-55.349Q78.111-58.821 78.111-60.794Q78.111-63.003 76.612-64.502Q75.113-66.001 72.904-66.001Q71.523-66.001 70.3-65.449Q69.077-64.896 68.17-63.831L62.726-57.519L57.281-63.831Q56.414-64.936 55.191-65.449Q53.968-65.962 52.587-66.001Q50.417-66.001 48.879-64.502Q47.34-63.003 47.34-60.794Q47.34-59.413 49.155-56.415Q50.969-53.416 58.386-46.552L62.726-42.528ZM28.404-10.376L54.441-2.408L77.638-9.509Q76.849-11.56 75.034-12.743Q73.219-13.927 70.931-13.927L50.102-13.927Q48.405-13.927 46.748-14.164Q45.091-14.4 43.474-14.992L36.767-17.556L38.937-24.381L45.841-21.817Q46.946-21.422 47.971-21.225Q48.997-21.028 50.102-21.028L59.175-21.028Q59.175-22.014 58.662-22.724Q58.149-23.434 57.203-23.789L31.955-32.863L28.404-32.863L28.404-10.376ZM4.734,2.642L4.734-39.964L31.757-39.964Q32.546-39.964 33.256-39.806Q33.927-39.648 34.598-39.451L59.885-30.378Q62.844-29.273 64.58-26.709Q66.315-24.145 66.276-21.028L70.931-21.028Q76.888-21.028 81.07-16.886Q85.251-12.744 85.212-6.826L85.212-4.459L54.52,5.009L28.404-2.96L28.404,2.642L4.734,2.642ZM11.835-4.459L21.303-4.459L21.303-32.863L11.835-32.863L11.835-4.459ZM62.726-57.835Z"/></svg>
       <span data-i18n="nav.donate">Donate</span>
     </a>
     <a href="#/mine" data-route="/mine">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+      <svg viewBox="0 -78 90 90" aria-hidden="true"><path d="M37.28-39.372Q33.138-43.514 33.138-49.432Q33.138-55.349 37.28-59.492Q41.423-63.634 47.34-63.634Q53.258-63.634 57.4-59.492Q61.542-55.349 61.542-49.432Q61.542-43.514 57.4-39.372Q53.258-35.23 47.34-35.23Q41.423-35.23 37.28-39.372ZM18.936-6.826L18.936-16.294Q18.936-18.543 20.159-20.594Q21.382-22.645 23.552-23.987Q28.996-27.143 35.032-28.8Q41.067-30.457 47.301-30.496Q53.534-30.496 59.609-28.8Q65.684-27.103 71.089-23.987Q73.259-22.724 74.482-20.633Q75.705-18.543 75.705-16.294L75.705-6.826L18.936-6.826ZM26.037-13.927L68.643-13.927L68.643-16.294Q68.643-16.807 68.327-17.241Q68.012-17.675 67.538-17.872Q63.002-20.633 57.873-22.014Q52.745-23.395 47.34-23.395Q41.935-23.395 36.807-22.014Q31.678-20.633 27.142-17.872Q26.629-17.477 26.353-17.122Q26.076-16.767 26.037-16.294L26.037-13.927L26.037-13.927ZM52.39-44.422Q54.441-46.513 54.441-49.471Q54.441-52.43 52.35-54.442Q50.259-56.454 47.301-56.533Q44.342-56.612 42.33-54.442Q40.318-52.272 40.239-49.393Q40.16-46.513 42.33-44.382Q44.5-42.252 47.34-42.292Q50.18-42.331 52.35-44.382L52.39-44.422ZM47.34-49.432ZM47.34-13.927Z"/></svg>
       <span data-i18n="nav.mine">My activity</span>
     </a>
   </nav>
@@ -1107,6 +1112,7 @@ async function viewHome() {
       </div>
       <h1 tabindex="-1">${t('home.title')}</h1>
       <p class="hero-description">${t('home.description')}</p>
+      <img class="hero-image" src="/bloodimage.jpg" alt="Blood bags being prepared at a blood bank" width="512" height="292">
     </div>
     <div class="hero-groups">
       <h2 id="choose-group">${t('home.chooseGroup')}</h2>

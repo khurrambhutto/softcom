@@ -158,9 +158,13 @@ html[dir='rtl'] .brand-en { display: none; }
   transition: background-color .15s, color .15s;
 }
 html[dir='rtl'] .nav a { font-size: 1rem; font-weight: 400; line-height: 1.8; gap: 2px; }
-.nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.nav svg { width: 24px; height: 24px; fill: currentColor; stroke: none; }
+.nav a[data-route="/"] svg { fill: var(--teal); }
+.nav a[data-route="/need"] svg { fill: var(--coral); }
+.nav a[data-route="/donate"] svg { fill: var(--sun-deep); }
+.nav a[data-route="/mine"] svg { fill: var(--lilac); }
 .nav a[aria-current] { color: var(--coral-deep); background: var(--coral-wash); }
-.nav a[aria-current] svg { fill: var(--coral); stroke: var(--coral-deep); }
+.nav a[aria-current] svg { fill: var(--coral); }
 
 .main { display: block; max-width: 1080px; margin: 0 auto; padding: 24px var(--gap) 40px; outline: none; }
 
@@ -309,6 +313,7 @@ html[dir='rtl'] .btn { font-family: var(--urdu); font-size: var(--fs-md); font-w
 }
 .hero-hello { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .hero-description { margin-top: 12px; max-width: 38ch; font-size: var(--fs-sm); color: var(--ink-2); }
+.hero-image { display: block; width: 100%; max-height: 200px; margin-top: 18px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-lg); }
 .hero-groups { display: grid; gap: 16px; min-width: 0; }
 .hero-groups h2 { font-size: var(--fs-lg); }
 .hero-mark {
