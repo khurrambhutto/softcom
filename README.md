@@ -95,6 +95,10 @@ Without a phone, set `MESSAGING=sim` and use the SMS simulator at `/sim` to play
 
 Do not text the gateway phone from itself; it would answer its own replies.
 
+### Hosted setup (no laptop)
+
+The live demo runs the backend on Render's free tier with `node scripts/cloud-start.mjs`. That command puts a route filter in front of `server.js`, so the simulator, message feed and admin routes are not public. The gateway phone runs SMS Gateway for Android in **Cloud server** mode: incoming SMS reach `POST /webhook/sms?key=…` over the internet, and replies go out through the cloud API (leave `GATEWAY_URL` unset). Set `MESSAGING=sms`, `GATEWAY_USER`/`GATEWAY_PASS` (the app's cloud credentials), `WEBHOOK_KEY`, `DATABASE_URL` and `ADMIN_KEY` on the host.
+
 ## Project layout
 
 | Path | What it is |
